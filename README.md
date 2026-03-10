@@ -84,10 +84,64 @@ claude plugin list
 claude plugin remove <plugin-name>
 ```
 
+## How These Docs Were Generated
+
+These 42 documentation files were generated entirely by **Claude Code (Opus 4.6)** using a multi-agent parallel workflow. No docs were written by hand.
+
+### Process
+
+1. **Source reading** - Two research agents were launched in parallel to read every file in the official [`plugins/`](https://github.com/anthropics/claude-code-plugins/tree/main/plugins) and [`external_plugins/`](https://github.com/anthropics/claude-code-plugins/tree/main/external_plugins) directories. Each agent read all `plugin.json`, `README.md`, `.mcp.json`, `commands/*.md`, `skills/*/SKILL.md`, `agents/*.md`, and `hooks/` files, returning the complete raw contents.
+
+2. **Parallel doc generation** - Up to 16 builder agents were launched simultaneously, each assigned one plugin (or a small batch of similar plugins like the LSP servers). Every agent received the full plugin metadata and source content, then wrote a standalone markdown file following a consistent structure.
+
+3. **Gap detection and second pass** - After the first pass produced 17 of 29 plugin docs, a directory listing (`ls`) revealed 12 were missed due to truncated `Glob` output. A second wave of 7 agents was launched to cover the missing plugins.
+
+4. **Verification** - A `diff` between source directories and output files confirmed 29/29 plugins and 13/13 external plugins were documented.
+
+### Architecture
+
+```
+User prompt
+    |
+    v
+[Research Agent 1]  ──→  Read all plugins/ source files
+[Research Agent 2]  ──→  Read all external_plugins/ source files
+    |
+    v
+[Builder Agent 1]   ──→  agent-sdk-dev.md
+[Builder Agent 2]   ──→  claude-code-setup.md
+[Builder Agent 3]   ──→  claude-md-management.md
+    ...                   (up to 16 agents in parallel)
+[Builder Agent 16]  ──→  serena.md, slack.md, stripe.md, supabase.md
+    |
+    v
+[Verification]      ──→  diff source vs output: 42/42 match
+```
+
+### What Each Agent Did
+
+Each builder agent received:
+- The plugin's `plugin.json` metadata (name, author, description)
+- The full contents of all commands, skills, agents, hooks, and MCP configs
+- Instructions to produce a doc with: Overview, Installation, Commands/Skills/Agents, How to Use, Use Case Examples (3+), and Requirements
+
+Agents wrote docs independently and in parallel. No agent saw another agent's output.
+
+### Stats
+
+| Metric | Value |
+|--------|-------|
+| Total agents launched | 25 (2 research + 23 builders) |
+| Docs produced | 42 plugin docs + 1 README + 1 lessons-learned |
+| Total lines of documentation | 16,883 |
+| Passes required | 2 (first pass missed 12 plugins due to truncated enumeration) |
+
+### Lessons Learned
+
+The first pass missed 12 of 29 plugins because `Glob("**/*")` truncated its output, and the incomplete list was passed downstream without verification. The fix was simple: use `ls` for directory enumeration (never truncates), then verify output count matches source count before declaring done.
+
+Full write-up: [LESSONS-LEARNED.md](LESSONS-LEARNED.md)
+
 ## Source
 
 These docs are based on the [official Claude Code plugins repository](https://github.com/anthropics/claude-code-plugins) by Anthropic.
-
-## Also See
-
-- [LESSONS-LEARNED.md](LESSONS-LEARNED.md) - Best practices for batch enumeration tasks (avoiding missed items when processing directories at scale)
